@@ -1,6 +1,6 @@
 # Arthur Gate Pass API — Yard Integration Spec
 **Status:** Draft for review
-**Last updated:** 2026-09-29
+**Last updated:** 2026-12-04
 
 ---
 
@@ -64,7 +64,7 @@ Looks up the verification behind a scanned gate pass.
 
 ```json
 {
-  "qr_payload": "arthur:gp1:eyJ2aWQiOiJhMWIyYzNkNC1lNWY2LTc4OTAi..."
+  "qr_payload": "arthur:gp1:a1b2c3d4-e5f6-7890-abcd-ef1234567890.1790000000.9f2c4e..."
 }
 ```
 
@@ -101,8 +101,8 @@ Looks up the verification behind a scanned gate pass.
 | Field | Type | Description |
 |-------|------|-------------|
 | `driver_name` | string | The driver this verification is for, for display in your app. |
-| `authorization.pickup_number` | string | The pickup number the shipper assigned this load. Match it against the pickup you're releasing. |
-| `authorization.reference` | string | Arthur's reference for this release. Each scan issues a new one. Arthur logs the scan, so either side can look up when the release happened. |
+| `authorization.pickup_number` | string \| null | The pickup number the shipper assigned this load. Match it against the pickup you're releasing. `null` when the broker didn't provide one; match the driver by the photos instead. |
+| `authorization.reference` | string | Arthur's reference for this release. Each scan issues a new one. Arthur logs every scan, including denials, so either side can look up when the release happened. |
 | `photos` | array | Photos the driver took during verification, so staff can match the person and truck in front of them. |
 | `photos[].type` | string | `selfie` or `cab_markings_photo` (who the driver should be, the markings that should be present on the side of the truck). |
 | `photos[].url` | string | Signed link to the photo. |
@@ -133,7 +133,7 @@ All errors follow this format:
 }
 ```
 
-**Treat every error as do not release.**
+**Treat any response other than `200` as do not release**, whatever the body says. Some failures (timeouts, proxies, unexpected server errors) won't use this format.
 
 | HTTP Status | Code | Description |
 |-------------|------|-------------|
@@ -141,6 +141,7 @@ All errors follow this format:
 | 401 | `unauthorized` | Missing or invalid API key |
 | 403 | `not_authorized` | The driver's authorization was withdrawn. See [Revoked passes](#revoked-passes) |
 | 404 | `not_found` | The verification behind this pass no longer exists |
+| 422 | `validation_error` | The request body is malformed, e.g. `qr_payload` isn't a string |
 | 410 | `pass_expired` | The code is past its 30-second window. See [Expired passes](#expired-passes) |
 | 429 | `rate_limited` | Too many requests - currently not implemented. Will be added later. |
 | 500 | `internal_error` | Something went wrong on our end |
